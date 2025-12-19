@@ -1,0 +1,73 @@
+import streamlit as st
+from docx import Document
+import io
+import re
+
+# Configuración de la página
+st.set_page_config(page_title="ATS Resume Scanner", page_icon="📄")
+
+st.title("🤖 Analizador de CV para Filtros ATS")
+st.markdown("""
+Esta app analiza si tu CV tiene elementos que los sistemas **ATS** suelen rechazar y te permite limpiar el texto.
+""")
+
+# 1. Subida de archivo
+uploaded_file = st.file_uploader("Sube tu CV en formato .docx", type=["docx"])
+
+if uploaded_file is not None:
+    # Leer el documento
+    doc = Document(uploaded_file)
+    
+    # Extraer texto y detectar tablas
+    full_text = []
+    has_tables = len(doc.tables) > 0
+    
+    for para in doc.paragraphs:
+        full_text.append(para.text)
+    
+    cv_content = "\n".join(full_text)
+    
+    # --- LÓGICA DE ANÁLISIS ---
+    st.subheader("📊 Diagnóstico del Filtro")
+    
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        st.info("### 🚩 Posibles Rechazos")
+        alertas = []
+        if has_tables:
+            alertas.append("❌ **Tablas detectadas:** Muchos ATS no pueden leer texto dentro de tablas.")
+        if len(cv_content) < 500:
+            alertas.append("⚠️ **Contenido insuficiente:** El CV parece muy corto para ser analizado correctamente.")
+        if "foto" in cv_content.lower() or "fotografía" in cv_content.lower():
+            alertas.append("⚠️ **Mención de fotos:** Evita fotos en CVs para mercados como USA/UK.")
+        
+        if not alertas:
+            st.success("No se detectaron errores críticos de formato.")
+        for alerta in alertas:
+            st.write(alerta)
+
+    with col2:
+        st.info("### ✅ Cambios Sugeridos")
+        if has_tables:
+            st.write("1. Pasa el contenido de las tablas a texto plano con viñetas.")
+        st.write("2. Asegúrate de incluir secciones claras como 'Experiencia' y 'Educación'.")
+        st.write("3. Usa verbos de acción (Logré, Desarrollé, Implementé).")
+
+    # --- VISTA PREVIA Y DESCARGA ---
+    st.divider()
+    st.subheader("📄 Versión en Texto Plano (ATS-Friendly)")
+    st.caption("Copia este texto o descárgalo para asegurar que cualquier sistema lo lea sin errores.")
+    
+    # Mostrar el texto en un área de edición
+    clean_text = st.text_area("Contenido extraído:", cv_content, height=300)
+    
+    # Botón de descarga
+    st.download_button(
+        label="💾 Descargar Texto Plano (.txt)",
+        data=clean_text,
+        file_name="CV_Optimizado_ATS.txt",
+        mime="text/plain"
+    )
+
+    st.success("¡Análisis completado! Si descargas el .txt, habrás eliminado cualquier obstáculo visual para el software.")
